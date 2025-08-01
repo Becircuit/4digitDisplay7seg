@@ -1,0 +1,134 @@
+// uncomment to enable debugging
+//#define DEBUG           //** basic debugging
+
+#if defined DEBUG 
+    #define DBG_PRINT(x)      Serial.print(x)
+    #define DBG_PRINTLNDEC(x,y) Serial.println(x, y)
+    #define DBG_PRINTLN(x)    Serial.println(x)
+#else
+    #define DBG_PRINT(x)
+    #define DBG_PRINTLNDEC(x,y)
+    #define DBG_PRINTLN(x)
+#endif
+
+
+//===Displays definitions===
+// Pin definitions for 7-segment display segments (A, B, C, D, E, F, G, DP)
+int segmentPins[] = { 2, 3, 4, 5, 6, 7, 8, 9 };
+
+// Pin definitions for each digit (displays)
+int digitPins[] = { 10, 11, 12, 13 };  // Pins for controlling each 7-segment display
+
+int analogInputPin = A0;     // Analog input pin for reading the sensor value
+float valueToDisplay = 0.0;  // Variable to store the value to display
+
+// Variables to configure how many integer and decimal places to show
+int integerDigits = 3;  // Number of integer digits to display
+int decimalDigits = 1;  // Number of decimal digits to display
+int totalDigits = 0;
+
+// Array to store the segment configuration for numbers 0-9
+int segmentDigits[10][7] = {
+  { 1, 1, 1, 1, 1, 1, 0 },  // 0
+  { 0, 1, 1, 0, 0, 0, 0 },  // 1
+  { 1, 1, 0, 1, 1, 0, 1 },  // 2
+  { 1, 1, 1, 1, 0, 0, 1 },  // 3
+  { 0, 1, 1, 0, 0, 1, 1 },  // 4
+  { 1, 0, 1, 1, 0, 1, 1 },  // 5
+  { 1, 0, 1, 1, 1, 1, 1 },  // 6
+  { 1, 1, 1, 0, 0, 0, 0 },  // 7
+  { 1, 1, 1, 1, 1, 1, 1 },  // 8
+  { 1, 1, 1, 1, 0, 1, 1 }   // 9
+};
+
+
+int selectDisplay[4][4] = {
+  { 1,0,0,0 },  // 0
+  { 0,1,0,0 },  // 1
+  { 0,0,1,0 },  // 2
+  { 0,0,0,1 }   // 3
+};
+
+void setup() {
+  
+  // Set all segment pins as OUTPUT
+  for (int i = 0; i < 8; i++) {
+    pinMode(segmentPins[i], OUTPUT);
+  }
+
+  // Set all digit pins as OUTPUT
+  for (int i = 0; i < 4; i++) {
+    pinMode(digitPins[i], OUTPUT);
+  }
+
+  Serial.begin(9600);
+
+  totalDigits = integerDigits + decimalDigits;
+}
+
+void loop() {
+  // Read analog input value and map it to 0-1023
+ // int analogValue = analogRead(analogInputPin);
+ // valueToDisplay = analogValue * (5.0 / 1023.0);  // Convert to voltage
+  valueToDisplay+=0.001;
+
+
+  DBG_PRINT("Value= ");
+  DBG_PRINTLNDEC(valueToDisplay, decimalDigits);
+
+  // Display the value using multiplexing
+  displayValue(valueToDisplay);
+
+  
+}
+
+void displayValue(float value) {
+  // Convert the value into an integer (scaling by a factor of 10^decimalDigits to shift decimals)
+  int scaledValue = value * pow(10, decimalDigits);  // Shift decimal
+
+  // Extract each digit for display
+  int digits[4];
+  digits[0] = scaledValue / 1000;          // Thousands (or first integer digit)
+  digits[1] = (scaledValue % 1000) / 100;  // Hundreds (or second integer digit)
+  digits[2] = (scaledValue % 100) / 10;    // Tens (or first decimal digit)
+  digits[3] = scaledValue % 10;            // Ones (or second decimal digit)
+
+  for (int i = 0; i < 4; i++) DBG_PRINT(digits[i]);
+  DBG_PRINTLN(" ");
+
+  // Display each digit with multiplexing and control the decimal point position
+  for (int i = 0; i < totalDigits; i++) {
+    DBG_PRINT(digits[i + 4 - totalDigits]);
+    DBG_PRINT(" ");
+    DBG_PRINTLN(i == (integerDigits - 1));
+    DBG_PRINTLN("----");
+
+    displayDigit(i, digits[i + 4 - totalDigits], i == (integerDigits - 1));  // Turn on decimal point after integer part
+    delay(5);                                                                //5 Small delay for multiplexing
+  }
+}
+
+// Function to display a digit on a specific 7-segment display
+void displayDigit(int digitIndex, int number, bool showDecimalPoint) {
+  // Turn off all digits
+  for (int i = 0; i < 4; i++) {
+    digitalWrite(digitPins[i], 0);
+  }
+
+  // Set the correct segments for the given number
+  for (int i = 0; i < 7; i++) {
+    digitalWrite(segmentPins[i], segmentDigits[number][i]);
+  }
+
+  // Control the decimal point
+  if (decimalDigits > 0) digitalWrite(segmentPins[7], showDecimalPoint ? HIGH : LOW);  
+  else if (decimalDigits == 0) digitalWrite(segmentPins[7], HIGH);
+
+  // Turn on the corresponding digit
+  for (int i = 0; i < 4; i++) {
+    digitalWrite(digitPins[i], selectDisplay[digitIndex][i]);
+  }
+}
+
+
+
